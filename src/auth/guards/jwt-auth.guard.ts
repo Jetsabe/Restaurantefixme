@@ -1,5 +1,33 @@
-import { Injectable } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import jwt from 'jsonwebtoken';
 
 @Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {}
+export class JwtAuthGuard implements CanActivate {
+  private readonly jwtSecret: string;
+  constructor(private readonly configService: ConfigService) {
+    this.jwtSecret = this.configService.getOrThrow<string>('JWT_SECRET', {
+      infer: true,
+    });
+  }
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest();
+    const header = request.headers.authorization;
+
+    if (!header || !header.startsWith('Bearer ')) {
+      throw new UnauthorizedException('Token no proporcionado');
+    }
+
+    try {
+      request.user = jwt.verify(header.split(' ')[1], this.jwtSecret);
+      return true;
+    } catch {
+      throw new UnauthorizedException('Token inválido o expirado');
+    }
+  }
+}

@@ -1,13 +1,17 @@
-import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
+import { EnvVars } from './config/env.validation.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService<EnvVars, true>);
 
-  app.setGlobalPrefix(process.env.API_PREFIX ?? 'api');
-  app.enableCors({ origin: process.env.CORS_ORIGIN });
+  app.setGlobalPrefix(configService.get('API_PREFIX', { infer: true }));
+  app.enableCors({
+    origin: configService.get('CORS_ORIGIN', { infer: true }),
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -16,7 +20,7 @@ async function bootstrap() {
     }),
   );
 
-  const port = process.env.PORT ?? 3000;
+  const port = configService.get('PORT', { infer: true });
   await app.listen(port);
   console.log(`🍽️  API escuchando en http://localhost:${port}`);
 }
