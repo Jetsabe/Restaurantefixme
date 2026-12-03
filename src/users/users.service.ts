@@ -7,6 +7,8 @@ import bcrypt from 'bcryptjs';
 import { RegisterDto } from '../auth/dto/register.dto.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ConfigService } from '@nestjs/config';
+import { EnvVars } from '../config/env.validation.js';
 
 const safeSelect = {
   id: true,
@@ -18,7 +20,9 @@ const safeSelect = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService,
+    private readonly configService: ConfigService<EnvVars, true>,
+  ) {}
 
   async create(dto: RegisterDto) {
     const exists = await this.prisma.user.findUnique({
@@ -26,7 +30,7 @@ export class UsersService {
     });
     if (exists) throw new ConflictException('El email ya está registrado');
 
-    const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10);
+    const saltRounds = this.configService.get('BCRYPT_SALT_ROUNDS', { infer: true });
     const password = await bcrypt.hash(dto.password, saltRounds);
 
     return this.prisma.user.create({
